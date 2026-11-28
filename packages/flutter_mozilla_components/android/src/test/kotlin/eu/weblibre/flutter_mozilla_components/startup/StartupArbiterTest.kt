@@ -125,6 +125,64 @@ class StartupArbiterTest {
     }
 
     @Test
+    fun externalProfileRequestOnlyStagesPickerCandidateAndRequiresConfirmation() {
+        writeProfile(PROFILE_A)
+        writeProfile(PROFILE_B)
+        paths.currentProfileFile.writeText(PROFILE_A)
+        initialize()
+
+        assertTrue(StartupArbiter.requestExternalProfileConfirmation(PROFILE_B))
+        assertNull(StartupArbiter.committedProfileId())
+
+        val directive = StartupArbiter.beginStartup(ui, ProfilePromptMode.OFF)
+        assertEquals(StartupDirectiveKind.SELECT, directive.kind)
+        assertEquals(PROFILE_B, directive.candidateProfileId)
+        assertTrue(directive.showPicker)
+        assertTrue(writer.persisted.isEmpty())
+
+        // The user's picker tap is the only step that commits the requested ID.
+        assertTrue(StartupArbiter.commitSelection(directive.leaseId!!, PROFILE_B))
+        assertEquals(PROFILE_B, StartupArbiter.committedProfileId())
+        assertEquals(listOf(PROFILE_B), writer.persisted)
+    }
+
+    @Test
+    fun externalProfileRequestShowsPickerEvenWhenItIsTheOnlyProfile() {
+        writeProfile(PROFILE_A)
+        initialize()
+
+        assertTrue(StartupArbiter.requestExternalProfileConfirmation(PROFILE_A))
+        val directive = StartupArbiter.beginStartup(ui, ProfilePromptMode.OFF)
+        assertEquals(StartupDirectiveKind.SELECT, directive.kind)
+        assertEquals(PROFILE_A, directive.candidateProfileId)
+        assertTrue(directive.showPicker)
+    }
+
+    @Test
+    fun externalProfileRequestRejectsMalformedOrMissingProfiles() {
+        writeProfile(PROFILE_A)
+        initialize()
+
+        assertFalse(StartupArbiter.requestExternalProfileConfirmation("not-a-uuid"))
+        assertFalse(StartupArbiter.requestExternalProfileConfirmation(MISSING))
+        assertNull(StartupArbiter.committedProfileId())
+    }
+
+    @Test
+    fun externalProfileRequestCannotRebindCommittedProcess() {
+        writeProfile(PROFILE_A)
+        writeProfile(PROFILE_B)
+        initialize()
+        assertEquals(
+            ExternalCommitResult.CommittedRequested(PROFILE_A),
+            StartupArbiter.tryCommitExternal(null, trusted = false),
+        )
+
+        assertFalse(StartupArbiter.requestExternalProfileConfirmation(PROFILE_B))
+        assertEquals(PROFILE_A, StartupArbiter.committedProfileId())
+    }
+
+    @Test
     fun peekAnswersTheProfileQuestionWithoutSettlingIt() {
         // What a background worker needs before it does anything irreversible:
         // is this queued job even for the profile this process would serve? A

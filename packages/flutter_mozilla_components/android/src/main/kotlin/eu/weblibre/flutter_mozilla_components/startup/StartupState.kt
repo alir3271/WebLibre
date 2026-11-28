@@ -62,6 +62,8 @@ sealed interface StartupState {
         val candidateIsRestartTarget: Boolean = false,
         /** See [RestartRequest.showPicker]. Lives for this process only. */
         val pickerRequested: Boolean = false,
+        /** An external profile URI is a request for confirmation, never authority to commit. */
+        val externalProfileConfirmation: Boolean = false,
     ) : StartupState
 
     /**
@@ -79,6 +81,7 @@ sealed interface StartupState {
         val deadlineMillis: Long,
         val candidateIsRestartTarget: Boolean = false,
         val pickerRequested: Boolean = false,
+        val externalProfileConfirmation: Boolean = false,
     ) : StartupState {
         /**
          * The state a selection returns to when its owner stops resolving —
@@ -92,6 +95,7 @@ sealed interface StartupState {
             candidateProfileId = candidateProfileId,
             candidateIsRestartTarget = candidateIsRestartTarget,
             pickerRequested = pickerRequested,
+            externalProfileConfirmation = externalProfileConfirmation,
         )
     }
 

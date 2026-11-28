@@ -361,6 +361,7 @@ object StartupArbiter {
                     deadlineMillis = clock.nowMillis() + SELECTION_TIMEOUT_MS,
                     candidateIsRestartTarget = current.candidateIsRestartTarget,
                     pickerRequested = current.pickerRequested,
+                    externalProfileConfirmation = current.externalProfileConfirmation,
                 )
                 StartupDirective(
                     kind = StartupDirectiveKind.SELECT,
@@ -371,7 +372,7 @@ object StartupArbiter {
                         promptMode,
                         current.candidateIsRestartTarget,
                         current.pickerRequested,
-                    ),
+                    ) || current.externalProfileConfirmation,
                 )
             }
 
@@ -388,7 +389,7 @@ object StartupArbiter {
                             promptMode,
                             current.candidateIsRestartTarget,
                             current.pickerRequested,
-                        ),
+                        ) || current.externalProfileConfirmation,
                     )
                 } else {
                     StartupDirective(
@@ -479,6 +480,36 @@ object StartupArbiter {
             }
             else -> commitLocked(profileId, "selection")
         }
+    }
+
+    /**
+     * Records an untrusted external request for the normal startup picker.
+     *
+     * This never commits or rebinds a profile. It only changes the unresolved
+     * startup candidate after strict UUID and on-disk profile validation; Flutter
+     * must still show its picker and commit the user's choice under its lease.
+     * Refuse a live commitment or an in-flight startup selection.
+     */
+    fun requestExternalProfileConfirmation(profileId: String): Boolean = arbitrate {
+        tick()
+
+        if (!ProfileUuid.isCanonical(profileId) || !isValidProfile(profileId)) {
+            logger.warn("Rejecting invalid external profile request")
+            return@arbitrate false
+        }
+
+        val current = state as? StartupState.Unresolved ?: run {
+            logger.warn("Rejecting external profile request in state $state")
+            return@arbitrate false
+        }
+
+        state = current.copy(
+            candidateProfileId = profileId,
+            candidateIsRestartTarget = false,
+            pickerRequested = true,
+            externalProfileConfirmation = true,
+        )
+        true
     }
 
     /** Renews the idle deadline. Driven by visible user interaction, not a timer. */

@@ -184,6 +184,28 @@ class IntentReceiverActivity : Activity() {
         // needs that caller to recognise a sign-in callback.
         addExternalCallerInformation(intent)
 
+        // An external profile URI is an untrusted request, not a PWA/shortcut
+        // identity. Stage it only while startup is unresolved; Flutter's normal
+        // startup picker must confirm it under the selection lease.
+        if (intent.data?.let { it.scheme == "weblibre" && it.host == "profile" } == true) {
+            val uri = intent.data!!
+            val requestedProfileId = uri.pathSegments.singleOrNull()
+            val validRequest = uri.query == null && uri.fragment == null &&
+                uri.userInfo == null && uri.port == -1 && requestedProfileId != null &&
+                uri.encodedPath == "/$requestedProfileId" &&
+                StartupArbiter.requestExternalProfileConfirmation(requestedProfileId)
+
+            if (!validRequest) {
+                Log.w(TAG, "Rejecting malformed, missing, or late profile selection request")
+                finish()
+                return
+            }
+
+            // Do not let the custom control URI reach normal URL handling after
+            // it has served as a startup request.
+            intent.data = null
+        }
+
         // A trusted PWA or pinned shortcut names the profile it was installed
         // under, and that has to win before any component exists — the process
         // profile is immutable, so a candidate bound first could never be replaced

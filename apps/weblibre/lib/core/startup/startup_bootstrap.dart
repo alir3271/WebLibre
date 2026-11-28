@@ -414,11 +414,10 @@ Future<StartupPhase> _runSelection(
     );
   }
 
-  // Native already established that a picker is possible here: this owner is a
-  // UI owner, it holds the lease, and it counted at least two valid profiles.
-  // The count is re-checked because discovery may have created the first-run
-  // profile in between, and one profile is not a choice.
-  if (directive.showPicker && discovery.profiles.length >= 2) {
+  // Native established that this UI owner should ask for a choice. Ordinary
+  // startup prompts require multiple profiles; an external request may require
+  // confirmation even when its requested profile is the only valid one.
+  if (directive.showPicker && discovery.profiles.isNotEmpty) {
     return StartupSelectionRequired(
       leaseId: leaseId,
       profiles: discovery.profiles,

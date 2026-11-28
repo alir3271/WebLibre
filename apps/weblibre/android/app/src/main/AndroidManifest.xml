@@ -196,6 +196,15 @@
             android:relinquishTaskIdentity="true"
             android:taskAffinity="">
 
+            <!-- External profile IDs are requests only; startup still requires
+                 confirmation in the Flutter profile picker before commit. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="weblibre" android:host="profile" android:pathPrefix="/" />
+            </intent-filter>
+
             <!-- Required exactly like this to appear in both default app choosers and when explicitly browsing -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
